@@ -9,9 +9,9 @@ type Config struct {
 	DatabaseURL string
 }
 
-LoadConfig loads environment variables from .env file
+// LoadConfig loads environment variables from .env file
 func LoadConfig() (*Config, error) {
-	_ = godotenv.Load() // Abaikan error jika file .env tidak ada (bisa pakai env OS langsung)
+	_ = godotenv.Load() // Abaikan error jika file .env tidak ada
 	
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
