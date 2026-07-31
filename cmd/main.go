@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"forex-core-engine/internal/config"
 	"forex-core-engine/internal/database"
@@ -29,13 +31,17 @@ func main() {
 	}
 	defer dbPool.Close()
 
-	// 3. Konteks untuk manajemen siklus hidup aplikasi (Graceful Shutdown)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// 3. Inisialisasi Repository dan API Server
+	repo := engine.NewRepository(dbPool)
+	apiServer := engine.NewAPIServer(repo, ":8080")
 
-	// 4. Inisialisasi dan Jalankan Bot Engine untuk pair EURUSD
-	bot := engine.NewBotEngine(dbPool, "EURUSD")
-	go bot.Start(ctx)
+	// 4. Jalankan HTTP Server di Goroutine terpisah agar tidak memblokir proses utama
+	go func() {
+		fmt.Println("Core Engine HTTP Server berjalan pada port :8080...")
+		if err := apiServer.StartServer(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server HTTP error: %v", err)
+		}
+	}()
 
 	// 5. Menunggu sinyal berhenti dari sistem operasi (Ctrl+C)
 	sigChan := make(chan os.Signal, 1)
@@ -43,8 +49,6 @@ func main() {
 	<-sigChan
 
 	fmt.Println("\nMenerima sinyal shutdown, mematikan sistem dengan aman...")
-	cancel()
-	
-	// Beri waktu sejenak untuk proses latar belakang membersihkan diri
+	time.Sleep(1 * time.Second)
 	fmt.Println("Engine berhasil dimatikan.")
 }
